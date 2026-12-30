@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>change_face 换脸工作台</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #171a23; --panel-2: #1e2230; --line: #2a3042;
+    --text: #e8ecf4; --muted: #8b94a8; --accent: #4f8cff; --accent-2: #2f6be0;
+    --ok: #35c27a; --warn: #e0a83c; --danger: #e05c5c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .brand { font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+  .brand span { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 8px; }
+  .badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); font-size: 13px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); }
+  main { max-width: 1120px; margin: 0 auto; padding: 20px 24px 48px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .hint { color: var(--muted); font-size: 13px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 10px 0; }
+  .row label { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+  input[type=number], input[type=file] { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 7px 10px; font-size: 13px; }
+  input[type=number] { width: 110px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); border-radius: 9px; padding: 9px 16px; font-size: 14px; cursor: pointer; text-decoration: none; transition: .15s; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-2); }
+  .btn.danger { border-color: var(--danger); color: var(--danger); background: transparent; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .hidden { display: none !important; }
+  .source-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; }
+  .source-item { background: var(--panel-2); border: 2px solid transparent; border-radius: 12px; padding: 6px; cursor: pointer; color: var(--text); display: flex; flex-direction: column; gap: 4px; align-items: center; }
+  .source-item img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+  .source-item span { font-size: 12px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .source-item.selected { border-color: var(--accent); background: #1d2740; }
+  .source-item.selected span { color: var(--text); }
+  .source-custom { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+  .custom-preview { display: flex; align-items: center; gap: 8px; }
+  .custom-preview img { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; border: 2px solid var(--accent); }
+  .tabs { display: flex; gap: 8px; margin: 18px 0 12px; flex-wrap: wrap; }
+  .tab { background: transparent; border: 1px solid var(--line); color: var(--muted); padding: 9px 18px; border-radius: 999px; cursor: pointer; font-size: 14px; }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .progress-wrap { margin: 14px 0; }
+  .progress-bar { height: 10px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+  .progress-inner { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), #6fb2ff); transition: width .25s; }
+  .progress-text { margin-top: 8px; color: var(--muted); font-size: 13px; }
+  .error { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--danger); border-radius: 10px; color: #ffb4b4; background: rgba(224, 92, 92, .12); font-size: 13px; }
+  .result { margin-top: 16px; }
+  .result video { width: 100%; max-height: 560px; border-radius: 12px; background: #000; display: block; margin-bottom: 10px; }
+  .preview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  @media (max-width: 760px) { .preview-grid { grid-template-columns: 1fr; } }
+  .preview-box { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+  .preview-title { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .preview-box video, .preview-box canvas { width: 100%; display: block; border-radius: 8px; background: #000; min-height: 180px; }
+  .mjpeg { width: 100%; max-height: 640px; object-fit: contain; border-radius: 12px; background: #000; border: 1px solid var(--line); }
+  code { background: var(--panel-2); padding: 2px 6px; border-radius: 6px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">change_face<span>换脸工作台</span></div>
+  <div id="health" class="badge"><span class="dot"></span> 正在检测服务状态…</div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>① 选择源脸（要换成谁的脸）</h2>
+    <div id="sourceGrid" class="source-grid"></div>
+    <div class="source-custom">
+      <label class="btn">上传自定义人脸图片<input type="file" id="sourceUpload" accept="image/*" hidden></label>
+      <div id="customPreview" class="custom-preview hidden">
+        <img id="customImg" alt="自定义源脸">
+        <span id="customName"></span>
+      </div>
+      <span id="sourceHint" class="hint">正在加载示例源脸…</span>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="videoTab">视频文件换脸</button>
+    <button class="tab" data-tab="camTab">摄像头实时换脸（浏览器）</button>
+    <button class="tab" data-tab="serverCamTab">服务端摄像头流</button>
+  </nav>
+
+  <section id="videoTab" class="card tab-panel active">
+    <h2>视频文件换脸 → 输出新视频</h2>
+    <div class="row">
+      <label>视频文件 <input type="file" id="videoFile" accept="video/*"></label>
+      <label>开始时间(秒) <input type="number" id="videoStart" min="0" step="0.1" placeholder="例如 46"></label>
+      <label>结束时间(秒) <input type="number" id="videoEnd" min="0" step="0.1" placeholder="例如 59"></label>
+    </div>
+    <p class="hint">起止时间留空表示处理整段视频；例如 test.mp4 可填 46 ~ 59 只处理这一片段。</p>
+    <div class="row">
+      <button id="videoStartBtn" class="btn primary">开始换脸</button>
+      <button id="videoCancelBtn" class="btn danger hidden">取消任务</button>
+    </div>
+    <div id="videoProgressWrap" class="progress-wrap hidden">
+      <div class="progress-bar"><div id="videoProgressBar" class="progress-inner"></div></div>
+      <div id="videoProgressText" class="progress-text">准备中…</div>
+    </div>
+    <div id="videoError" class="error hidden"></div>
+    <div id="videoResult" class="result hidden">
+      <video id="videoPlayer" controls playsinline></video>
+      <div class="row">
+        <a id="videoDownload" class="btn primary" download>下载换脸视频</a>
+        <span id="videoStats" class="hint"></span>
+      </div>
+    </div>
+  </section>
+
+  <section id="camTab" class="card tab-panel">
+    <h2>摄像头实时换脸（浏览器采集 + 服务端换脸）</h2>
+    <p class="hint">浏览器通过 getUserMedia 采集摄像头画面，经 WebSocket 逐帧发送到服务端换脸并实时返回结果，延迟取决于网络与 GPU 速度。</p>
+    <div class="row">
+      <button id="camStartBtn" class="btn primary">开启摄像头并开始换脸</button>
+      <button id="camStopBtn" class="btn danger hidden">停止</button>
+      <span id="camStats" class="hint"></span>
+    </div>
+    <div class="preview-grid">
+      <div class="preview-box">
+        <div class="preview-title">原始摄像头画面</div>
+        <video id="camRaw" autoplay muted playsinline></video>
+      </div>
+      <div class="preview-box">
+        <div class="preview-title">换脸后的视频流</div>
+        <canvas id="camOut"></canvas>
+      </div>
+    </div>
+    <div id="camError" class="error hidden"></div>
+  </section>
+
+  <section id="serverCamTab" class="card tab-panel">
+    <h2>服务端摄像头视频流（MJPEG）</h2>
+    <p id="serverCamHint" class="hint">正在检查服务端摄像头状态…</p>
+    <img id="mjpegImg" class="mjpeg" alt="服务端摄像头换脸流">
+  </section>
+</main>
+
+<script>
+(function () {
+  const state = { sourceId: null, sourceName: null, samples: [], health: null, customUrls: {} };
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /* ---------------- 健康状态 ---------------- */
+  async function refreshHealth() {
+    try {
+      const r = await fetch('/api/health');
+      state.health = await r.json();
+    } catch (err) {
+      $('health').innerHTML = '<span class="dot warn"></span> 服务不可用';
+      return;
+    }
+    renderHealth();
+    renderServerCam();
+    if (!state.samples.length && state.health.samples) {
+      state.samples = state.health.samples;
+      buildSourceGrid(state.samples);
+    }
+  }
+
+  function renderHealth() {
+    const h = state.health;
+    if (!h) return;
+    const providers = (h.providers && h.providers.swapper ? h.providers.swapper : []).join(' → ') || '未知';
+    const dot = h.cuda_active ? 'ok' : 'warn';
+    $('health').innerHTML = `<span class="dot ${dot}"></span> 推理设备：${esc(providers)}`;
+    $('health').title = 'CUDA ' + (h.cuda_active ? '已启用' : '未启用（CPU 运行）') + '\n配置文件：' + h.config_path;
+  }
+
+  /* ---------------- 源脸选择 ---------------- */
+  function buildSourceGrid(samples) {
+    const grid = $('sourceGrid');
+    grid.innerHTML = '';
+    if (!samples.length) {
+      $('sourceHint').textContent = '未找到示例源脸，请上传自定义人脸图片。';
+      return;
+    }
+    samples.forEach((s) => {
+      const btn = document.createElement('button');
+      btn.className = 'source-item';
+      btn.dataset.id = s.id;
+      btn.innerHTML = `<img src="${esc(s.url)}" alt=""><span>${esc(s.name)}</span>`;
+      btn.addEventListener('click', () => selectSource(s.id, s.name, s.url));
+      grid.appendChild(btn);
+    });
+    if (!state.sourceId) {
+      const first = samples[0];
+      selectSource(first.id, first.name, first.url);
+    }
+  }
+
+  function selectSource(id, name, previewUrl) {
+    state.sourceId = id;
+    state.sourceName = name;
+    document.querySelectorAll('#sourceGrid .source-item').forEach((el) => {
+      el.classList.toggle('selected', el.dataset.id === id);
+    });
+    const isUpload = id.startsWith('upload:');
+    $('customPreview').classList.toggle('hidden', !isUpload);
+    if (isUpload) {
+      $('customImg').src = previewUrl;
+      $('customName').textContent = name;
+    }
+    $('sourceHint').textContent = `当前源脸：${name}`;
+    if (cam.running) sendSourceToWs();
+  }
+
+  $('sourceUpload').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const hint = $('sourceHint');
+    hint.textContent = '正在提取源脸特征…';
+    const fd = new FormData();
+    fd.append('image', file);
+    try {
+      const r = await fetch('/api/source', { method: 'POST', body: fd });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || '上传失败');
+      const url = URL.createObjectURL(file);
+      selectSource(data.id, data.name, url);
+    } catch (err) {
+      hint.textContent = '源脸处理失败：' + err.message;
+    }
+    e.target.value = '';
+  });
+
+  /* ---------------- Tab 切换 ---------------- */
+  document.querySelectorAll('.tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab));
+      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === tab.dataset.tab));
+    });
+  });
+
+  /* ---------------- 视频文件换脸 ---------------- */
+  let currentJob = null;
+  let pollTimer = null;
+
+  function showVideoError(msg) {
+    const el = $('videoError');
+    el.classList.toggle('hidden', !msg);
+    if (msg) el.textContent = msg;
+  }
+
+  function setVideoBusy(busy) {
+    $('videoStartBtn').disabled = busy;
+    $('videoCancelBtn').classList.toggle('hidden', !busy);
+    $('videoProgressWrap').classList.toggle('hidden', !busy);
+  }
+
+  function updateVideoProgress(job) {
+    const p = job.progress || {};
+    const percent = Number.isFinite(p.percent) ? p.percent : 0;
+    $('videoProgressBar').style.width = Math.max(0, Math.min(100, percent)) + '%';
+    let text = job.message || '处理中…';
+    if (p.total) text += `（${percent.toFixed(1)}%，处理速度 ${Number(p.fps || 0).toFixed(1)} FPS）`;
+    $('videoProgressText').textContent = text;
+  }
+
+  function stopPolling() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  $('videoStartBtn').addEventListener('click', async () => {
+    const file = $('videoFile').files[0];
+    if (!file) return showVideoError('请先选择视频文件');
+    if (!state.sourceId) return showVideoError('请先在顶部选择源脸');
+    showVideoError(null);
+    stopPolling();
+    $('videoResult').classList.add('hidden');
+    $('videoProgressBar').style.width = '0%';
+    $('videoProgressText').textContent = '正在上传视频…';
+    setVideoBusy(true);
+
+    const fd = new FormData();
+    fd.append('source_id', state.sourceId);
+    fd.append('start', $('videoStart').value.trim());
+    fd.append('end', $('videoEnd').value.trim());
+    fd.append('video', file);
+    try {
+      const r = await fetch('/api/video', { method: 'POST', body: fd });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || '提交任务失败');
+      currentJob = data.job_id;
+      pollTimer = setInterval(async () => {
+        try {
+          const jr = await fetch(`/api/jobs/${currentJob}`);
+          const job = await jr.json();
+          if (!jr.ok) throw new Error(job.error || '查询任务失败');
+          updateVideoProgress(job);
+          if (job.status === 'done') {
+            stopPolling();
+            setVideoBusy(false);
+            $('videoProgressBar').style.width = '100%';
+            $('videoProgressText').textContent = '换脸完成';
+            const url = job.result_url + '?t=' + Date.now();
+            $('videoPlayer').src = url;
+            $('videoDownload').href = job.result_url;
+            $('videoDownload').download = (job.filename || 'video').replace(/\.[^.]+$/, '') + '_swapped.mp4';
+            const st = job.stats || {};
+            $('videoStats').textContent = `共 ${st.frames || 0} 帧，耗时 ${Number(st.elapsed || 0).toFixed(1)} 秒，速度 ${Number(st.speed_fps || 0).toFixed(1)} FPS，分辨率 ${st.width || '?'}x${st.height || '?'}`;
+            $('videoResult').classList.remove('hidden');
+          } else if (job.status === 'error' || job.status === 'cancelled') {
+            stopPolling();
+            setVideoBusy(false);
+            showVideoError(job.error || job.message || '任务失败');
+          }
+        } catch (err) {
+          stopPolling();
+          setVideoBusy(false);
+          showVideoError(err.message);
+        }
+      }, 400);
+    } catch (err) {
+      setVideoBusy(false);
+      showVideoError(err.message);
+    }
+  });
+
+  $('videoCancelBtn').addEventListener('click', async () => {
+    if (!currentJob) return;
+    try { await fetch(`/api/jobs/${currentJob}/cancel`, { method: 'POST' }); } catch (err) { /* ignore */ }
+  });
+
+  /* ---------------- 浏览器摄像头实时换脸 ---------------- */
+  const cam = { running: false, ws: null, stream: null, onReply: null, onReady: null, frames: 0, rtt: 0, fps: 0, startTs: 0, statsTimer: null };
+  const rawVideo = $('camRaw');
+  const outCanvas = $('camOut');
+  const outCtx = outCanvas.getContext('2d');
+  const captureCanvas = document.createElement('canvas');
+  const captureCtx = captureCanvas.getContext('2d', { willReadFrequently: false });
+
+  function setCamError(msg) {
+    const el = $('camError');
+    el.classList.toggle('hidden', !msg);
+    if (msg) el.textContent = msg;
+  }
+
+  function sendSourceToWs() {
+    if (cam.ws && cam.ws.readyState === WebSocket.OPEN && state.sourceId) {
+      cam.ws.send(JSON.stringify({ type: 'source', source_id: state.sourceId }));
+    }
+  }
+
+  function swapFrame(blob) {
+    return new Promise((resolve) => {
+      if (!cam.ws || cam.ws.readyState !== WebSocket.OPEN) return resolve(null);
+      cam.onReply = resolve;
+      cam.ws.send(blob);
+    });
+  }
+
+  async function pump() {
+    while (cam.running) {
+      if (rawVideo.readyState < 2 || !rawVideo.videoWidth) { await sleep(30); continue; }
+      const maxW = (state.wsReady && state.wsReady.max_frame_width) || 640;
+      const vw = rawVideo.videoWidth, vh = rawVideo.videoHeight;
+      const scale = Math.min(1, maxW / vw);
+      const cw = Math.max(2, Math.round(vw * scale)), ch = Math.max(2, Math.round(vh * scale));
+      if (captureCanvas.width !== cw || captureCanvas.height !== ch) { captureCanvas.width = cw; captureCanvas.height = ch; }
+      captureCtx.drawImage(rawVideo, 0, 0, cw, ch);
+      const blob = await new Promise((res) => captureCanvas.toBlob(res, 'image/jpeg', 0.82));
+      if (!blob || !cam.running) break;
+      const t0 = performance.now();
+      const reply = await swapFrame(blob);
+      const rtt = performance.now() - t0;
+      if (reply) {
+        const bmp = await createImageBitmap(reply);
+        if (outCanvas.width !== bmp.width || outCanvas.height !== bmp.height) { outCanvas.width = bmp.width; outCanvas.height = bmp.height; }
+        outCtx.drawImage(bmp, 0, 0);
+        bmp.close();
+        cam.frames += 1;
+        cam.rtt = cam.rtt ? cam.rtt * 0.85 + rtt * 0.15 : rtt;
+        cam.fps = cam.frames / Math.max((performance.now() - cam.startTs) / 1000, 0.001);
+      }
+    }
+  }
+
+  async function startCam() {
+    if (!state.sourceId) return setCamError('请先在顶部选择源脸');
+    if (cam.running) return;
+    setCamError(null);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return setCamError('当前浏览器不支持摄像头采集（需要使用 localhost 或 HTTPS）');
+    }
+    try {
+      cam.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
+      rawVideo.srcObject = cam.stream;
+      await rawVideo.play();
+    } catch (err) {
+      return setCamError('无法打开摄像头：' + err.message);
+    }
+
+    const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/swap');
+    ws.binaryType = 'arraybuffer';
+    cam.ws = ws;
+
+    ws.onmessage = (ev) => {
+      if (typeof ev.data === 'string') {
+        let m;
+        try { m = JSON.parse(ev.data); } catch (err) { return; }
+        if (m.type === 'ready') {
+          state.wsReady = m;
+          const f = cam.onReady; cam.onReady = null;
+          if (f) f();
+        } else if (m.type === 'error') {
+          setCamError(m.message);
+          const f = cam.onReply; cam.onReply = null;
+          if (f) f(null);
+        }
+      } else {
+        const f = cam.onReply; cam.onReply = null;
+        if (f) f(new Blob([ev.data], { type: 'image/jpeg' }));
+      }
+    };
+    ws.onerror = () => setCamError('WebSocket 连接失败');
+    ws.onclose = () => { if (cam.running) stopCam(); };
+
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('等待服务端就绪超时')), 8000);
+      cam.onReady = () => { clearTimeout(timer); resolve(); };
+      ws.addEventListener('open', () => sendSourceToWs(), { once: true });
+      ws.addEventListener('close', () => { clearTimeout(timer); reject(new Error('连接被关闭')); }, { once: true });
+    }).catch(async (err) => {
+      setCamError(err.message);
+      await stopCam();
+      throw err;
+    });
+
+    cam.running = true;
+    cam.frames = 0; cam.rtt = 0; cam.fps = 0;
+    cam.startTs = performance.now();
+    $('camStartBtn').classList.add('hidden');
+    $('camStopBtn').classList.remove('hidden');
+    $('camStats').textContent = '实时换脸中…';
+    cam.statsTimer = setInterval(() => {
+      if (!cam.running) return;
+      $('camStats').textContent = `延迟 ${cam.rtt.toFixed(0)} ms · ${cam.fps.toFixed(1)} FPS · 已处理 ${cam.frames} 帧`;
+    }, 500);
+    pump();
+  }
+
+  async function stopCam() {
+    cam.running = false;
+    if (cam.statsTimer) { clearInterval(cam.statsTimer); cam.statsTimer = null; }
+    if (cam.onReply) { const f = cam.onReply; cam.onReply = null; f(null); }
+    if (cam.ws) {
+      try { cam.ws.onclose = null; cam.ws.close(); } catch (err) { /* ignore */ }
+      cam.ws = null;
+    }
+    if (cam.stream) {
+      cam.stream.getTracks().forEach((t) => t.stop());
+      cam.stream = null;
+    }
+    rawVideo.srcObject = null;
+    $('camStartBtn').classList.remove('hidden');
+    $('camStopBtn').classList.add('hidden');
+    $('camStats').textContent = '';
+  }
+
+  $('camStartBtn').addEventListener('click', () => { startCam().catch(() => {}); });
+  $('camStopBtn').addEventListener('click', () => { stopCam(); });
+
+  /* ---------------- 服务端摄像头 MJPEG 流 ---------------- */
+  function renderServerCam() {
+    const h = state.health;
+    if (!h) return;
+    const hint = $('serverCamHint');
+    const img = $('mjpegImg');
+    if (h.camera_enabled) {
+      if (h.camera_error) {
+        hint.textContent = '服务端摄像头异常：' + h.camera_error;
+      } else {
+        const st = h.camera_stats || {};
+        hint.textContent = `服务端摄像头已启用：${Number(st.fps || 0).toFixed(1)} FPS，平均换脸耗时 ${Number(st.latency_ms || 0).toFixed(1)} ms`;
+      }
+      if (!img.dataset.active) {
+        img.src = '/api/camera.mjpeg?t=' + Date.now();
+        img.dataset.active = '1';
+      }
+    } else {
+      hint.innerHTML = '服务端摄像头流未启用。启动方式：<code>change_face web --source face_image_demo/1.png --camera</code>，启动后此处会显示实时换脸 MJPEG 视频流。';
+      if (img.dataset.active) {
+        img.removeAttribute('src');
+        delete img.dataset.active;
+      }
+    }
+  }
+
+  /* ---------------- 启动 ---------------- */
+  refreshHealth();
+  setInterval(() => { if (state.health && state.health.camera_enabled) refreshHealth(); }, 2000);
+})();
+</script>
+</body>
+</html>

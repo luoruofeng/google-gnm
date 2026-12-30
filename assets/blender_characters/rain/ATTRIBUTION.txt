@@ -1,0 +1,12 @@
+Rain (v3.3)
+Copyright (c) Blender Studio (CC BY 4.0)
+
+- 作品名称：Rain
+- 作者：Blender Studio（https://studio.blender.org/）
+- 来源页面：https://studio.blender.org/characters/rain/v3/
+- 许可协议：Creative Commons Attribution 4.0 International（CC BY 4.0）
+  https://creativecommons.org/licenses/by/4.0/
+- 原始文件：rain_v3.2.blend 及同目录 textures/*.png（从 Blender Studio 官方角色页下载）
+
+本仓库将 Rain 仅作为面部表情迁移功能的开发/演示用 3D 人物资产使用，未修改原始模型文件。
+如需再分发或用于衍生作品，请保留以上署名与许可信息。

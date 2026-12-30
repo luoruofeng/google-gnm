@@ -1,0 +1,76 @@
+# change_blender_body 全局配置文件
+# - 所有字符串支持 ${ENV_VAR} 或 ${ENV_VAR:-默认值} 占位符
+# - 相对路径相对于本配置文件所在目录解析
+# - 可用 --config 指定其他配置文件，或用环境变量 CHANGE_BLENDER_BODY_CONFIG 覆盖
+
+env:
+  # 启动时写入进程环境变量（已存在则保持原值）
+  PYTHONIOENCODING: utf-8
+  OPENCV_LOG_LEVEL: ERROR
+  GLOG_minloglevel: "3"
+  TF_CPP_MIN_LOG_LEVEL: "3"
+
+paths:
+  models_dir: models
+  pose_landmarker_model: ${CHANGE_BLENDER_BODY_POSE_MODEL:-models/mediapipe/pose_landmarker_full.task}
+  face_landmarker_model: ${CHANGE_BLENDER_BODY_FACE_MODEL:-models/mediapipe/face_landmarker.task}
+  ffmpeg: ${CHANGE_BLENDER_BODY_FFMPEG:-ffmpeg}
+  ffprobe: ${CHANGE_BLENDER_BODY_FFPROBE:-ffprobe}
+  blender: ${CHANGE_BLENDER_BODY_BLENDER:-}   # 留空自动探测：优先 bpy 模块，其次 PATH 中的 blender 可执行文件
+  output_dir: outputs
+
+models:
+  # change_blender_body download-models 使用的下载地址（按顺序尝试）与期望字节数
+  files:
+    pose_landmarker_full.task:
+      size: 9398198
+      target: models/mediapipe/pose_landmarker_full.task
+      urls:
+        - https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
+        - https://hf-mirror.com/google-ai-edge/mediapipe-assets/resolve/main/pose_landmarker_full.task
+    face_landmarker.task:
+      size: 3758596
+      target: models/mediapipe/face_landmarker.task
+      urls:
+        - https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+        - https://hf-mirror.com/google-ai-edge/mediapipe-assets/resolve/main/face_landmarker.task
+
+body:
+  # 人体姿态解析拟合（MediaPipe Pose World Landmarks → GNM 64 控制关节旋转）
+  min_visibility: 0.35          # 关键点可见度阈值，低于阈值视为缺失
+  smooth_alpha: 0.5             # 关节旋转四元数指数平滑系数（0~0.95，0 关闭）
+  lost_decay: 0.85              # 丢失人体后每帧旋转衰减比例（0~1）
+  lost_hold_frames: 5           # 丢失人体后保持当前姿态的帧数
+  min_pose_detection_confidence: 0.5
+  min_pose_presence_confidence: 0.5
+  min_tracking_confidence: 0.5
+
+expression:
+  # 表情：MediaPipe 52 ARKit blendshape → OPENXR_HEAD 68 维 → GNM 383 维 PCA
+  gain: 1.0                     # 表情强度缩放（作用于 blendshape，0~2）
+  smooth_alpha: 0.5             # OPENXR 表情指数平滑系数（0~0.95，0 关闭）
+  lost_decay: 0.85              # 丢失人脸时每帧衰减比例（0~1）
+  lost_hold_frames: 2           # 丢失人脸后保持当前表情的帧数
+  min_detection_confidence: 0.5
+  min_presence_confidence: 0.5
+  min_tracking_confidence: 0.5
+
+blender:
+  gain: 1.0                     # 写入 Blender 形态键时的额外增益
+  shape_key_count: 64           # 头部表情 PCA 分量很多，只把最活跃的前 N 个写为形态键
+  timeout_seconds: 900          # Blender 子进程超时
+
+video:
+  use_ffmpeg: true              # 优先用 ffmpeg 逐帧解码，失败自动回退 OpenCV
+  progress_every: 5             # 每处理 N 帧回调一次进度
+
+camera:
+  index: 0                      # 摄像头设备编号
+  width: 1280                   # 采集宽度
+  height: 720                   # 采集高度
+  fps: 30                       # 采集帧率
+  backend: auto                 # auto / dshow / msmf（Windows）；auto 依次尝试
+  mirror: true                  # 是否水平镜像（自拍视角）
+  show: true                    # 是否弹出本地预览窗口
+  window_title: change_blender_body
+  warmup_frames: 5              # 丢弃前几帧等待曝光稳定

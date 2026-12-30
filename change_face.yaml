@@ -1,0 +1,126 @@
+# change_face 全局配置文件
+# - 所有字符串支持 ${ENV_VAR} 或 ${ENV_VAR:-默认值} 占位符
+# - 相对路径相对于本配置文件所在目录解析
+# - 可用 --config 指定其他配置文件，或用环境变量 CHANGE_FACE_CONFIG 覆盖
+
+env:
+  # 启动时写入进程环境变量（已存在则保持原值）
+  PYTHONIOENCODING: utf-8
+  OPENCV_LOG_LEVEL: ERROR
+  CUDA_VISIBLE_DEVICES: "0"
+
+paths:
+  models_dir: models
+  detector_model: ${CHANGE_FACE_DETECTOR_MODEL:-models/buffalo_l/det_10g.onnx}
+  recognizer_model: ${CHANGE_FACE_RECOGNIZER_MODEL:-models/buffalo_l/w600k_r50.onnx}
+  swapper_model: ${CHANGE_FACE_SWAPPER_MODEL:-models/inswapper_128.onnx}
+  ffmpeg: ${CHANGE_FACE_FFMPEG:-ffmpeg}
+  ffprobe: ${CHANGE_FACE_FFPROBE:-ffprobe}
+  face_landmarker_model: ${CHANGE_FACE_FACE_LANDMARKER_MODEL:-models/mediapipe/face_landmarker.task}
+  blender: ${CHANGE_FACE_BLENDER:-}          # 留空自动探测：优先 bpy 模块，其次 PATH 中的 blender 可执行文件
+  blender_character: ${CHANGE_FACE_BLENDER_CHARACTER:-assets/blender_characters/rain/Rain v3.3/rain_v3.2.blend}
+  output_dir: outputs
+  source_samples_dir: face_image_demo
+
+models:
+  # change_face download-models 使用的下载地址（按顺序尝试）与期望字节数
+  # target 为相对配置文件目录的保存位置（缺省为 models_dir/<文件名>）；zip 包可配置 unzip_to 自动解压
+  files:
+    inswapper_128.onnx:
+      size: 554253681
+      target: models/inswapper_128.onnx
+      urls:
+        - https://www.modelscope.cn/models/chwshuang/inswapper_128.onnx/resolve/master/inswapper_128.onnx
+        - https://hf-mirror.com/ezioruan/inswapper_128.onnx/resolve/main/inswapper_128.onnx
+        - https://github.com/deepinsight/insightface/releases/download/v0.7/inswapper_128.onnx
+    det_10g.onnx:
+      size: 16923827
+      target: models/buffalo_l/det_10g.onnx
+      urls:
+        - https://www.modelscope.cn/models/fireicewolf/buffalo_l/resolve/master/det_10g.onnx
+    w600k_r50.onnx:
+      size: 174383860
+      target: models/buffalo_l/w600k_r50.onnx
+      urls:
+        - https://www.modelscope.cn/models/fireicewolf/buffalo_l/resolve/master/w600k_r50.onnx
+    face_landmarker.task:
+      size: 3758596
+      target: models/mediapipe/face_landmarker.task
+      urls:
+        - https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+        - https://hf-mirror.com/google-ai-edge/mediapipe-assets/resolve/main/face_landmarker.task
+
+runtime:
+  providers: [cuda, cpu]        # 按顺序尝试：cuda / dml / cpu
+  device_id: 0                  # CUDA 设备编号
+  cuda_required: false          # true：CUDA 不可用时直接报错退出
+  auto_detect_dlls: true        # 自动探测 CUDA Toolkit / cuDNN / nvidia pip 包中的 DLL 目录
+  dll_dirs:                     # 额外手动指定的 DLL 目录（优先级最高）
+    - "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v12.8/bin"
+  graph_optimization: all       # disabled / basic / extended / all
+  cudnn_conv_algo_search: HEURISTIC  # cuDNN 卷积算法搜索：HEURISTIC 启动快 / EXHAUSTIVE 首次慢 / DEFAULT
+  intra_op_threads: 0           # 0 表示使用 ORT 默认线程数
+  log_severity: 3               # 3=error 2=warning 1=info 0=verbose
+
+detector:
+  input_size: [640, 640]        # [宽, 高]，SCRFD det_10g 模型固定为 640x640
+  score_threshold: 0.5
+  nms_threshold: 0.4
+
+swap:
+  source_face_index: 0          # 源图有多张脸时，按面积从大到小取第 N 张
+  source_min_score: 0.5         # 源图人脸检测置信度下限
+  target_face_select: largest   # largest=只换最大的一张脸；all=换所有脸
+  min_face_size: 32             # 目标人脸最小宽/高（像素），过小则跳过
+  mask_scale: 1.1               # 面部椭圆蒙版缩放系数（1.1 可完整覆盖整张脸，过低会导致换脸被原脸稀释）
+  mask_blur: 0                  # 蒙版羽化强度（像素）；0=硬边（不含羽化过渡，边缘最清晰），越大边缘越虚
+  color_match: mean_std         # mean_std（把换脸结果的颜色统计对齐到原脸，融合更自然）/ none
+  sharpen: 0.35                 # 换脸结果的轻度锐化强度（补偿 128 分辨率放大后的发软），0=关闭
+  output_range: auto            # inswapper 输出范围：auto / minus_one_to_one / zero_to_one / zero_to_255
+  swapper_input_mean: 0.0       # inswapper 输入归一化均值（insightface 默认 0.0，即像素/(255*std)）
+  swapper_input_std: 255.0      # inswapper 输入归一化标准差
+  smooth_landmarks: true        # 视频/摄像头关键点时序平滑
+  smooth_alpha: 0.45            # 平滑系数（0~1，越大越稳但延迟越高；0 关闭）
+
+video:
+  use_ffmpeg: true              # 优先用 ffmpeg 解码/编码（H.264 + 保留音频），失败自动回退 OpenCV
+  ffmpeg_preset: medium         # ultrafast/superfast/veryfast/faster/fast/medium/slow...
+  ffmpeg_crf: 18                # 0~51，越小画质越好
+  keep_audio: true              # 是否保留原视频音轨
+  fallback_codec: mp4v          # OpenCV VideoWriter 回退编码 fourcc
+  progress_every: 5             # 每处理 N 帧回调一次进度
+
+expression:
+  profile: auto                 # Blender 目标类型：auto（自动识别）/ rain / shape_keys / bones
+  gain: 1.0                     # 表情强度缩放（0~2）
+  blender_gain: 1.0             # 写入 Blender 时的额外增益
+  smooth_alpha: 0.5             # 指数平滑系数（0~0.95，越大越平滑）
+  lost_decay: 0.85              # 丢失人脸时每帧衰减比例（0~1）
+  lost_hold_frames: 2           # 丢失人脸后保持当前表情的帧数
+  max_faces: 1                  # 只追踪主脸的 blendshape
+  min_detection_confidence: 0.5
+  min_presence_confidence: 0.5
+  min_tracking_confidence: 0.5
+  mapping: {}                   # profile=bones 时的手动通道映射：{ARKit名: [{bone, property, index, scale}]}
+
+camera:
+  index: 0                      # 摄像头设备编号
+  width: 1280                    # 采集宽度
+  height: 720                    # 采集高度
+  fps: 30                        # 采集帧率
+  backend: dshow                 # dshow / msmf / any
+  mirror: true                   # 是否水平镜像（自拍视角）
+  show: true                     # 是否弹出本地预览窗口
+  window_title: change_face
+  jpeg_quality: 85               # 摄像头推流 JPEG 质量
+  warmup_frames: 5               # 丢弃前几帧等待曝光稳定
+
+web:
+  host: 127.0.0.1
+  port: 7860
+  open_browser: false            # 启动后自动打开浏览器
+  jpeg_quality: 82               # 浏览器实时换脸返回帧的 JPEG 质量
+  max_frame_width: 640           # 浏览器端采集/回传分辨率宽度上限
+  max_upload_mb: 2048            # 视频上传大小上限
+  job_slots: 1                   # 同时运行的视频换脸任务数
+  camera_enabled: false          # 是否启用服务端摄像头 MJPEG 流（等价于 web --camera）

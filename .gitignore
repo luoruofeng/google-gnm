@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---------------------------------------------------------------------------
+# Project-specific local additions
+# ---------------------------------------------------------------------------
+# Downloaded model weights (fetch via `change_face download-models` / `change_blender_body download-models`)
+models/
+# Generated outputs (.blend, track JSON, videos) and web uploads
+outputs/
+# Local screenshots and scratch files
+.screenshots/

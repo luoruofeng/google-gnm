@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GNM 实时人脸驱动 Demo</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; background: #1c1f24; color: #e8eaed; }
+    #app { display: flex; flex-direction: column; height: 100%; }
+    #topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 16px; background: #23272e; border-bottom: 1px solid #363b44; }
+    #title { font-size: 15px; font-weight: 600; margin-right: 6px; }
+    button { border: 0; border-radius: 6px; padding: 7px 14px; font-size: 13px; cursor: pointer; background: #3b82f6; color: #fff; }
+    button:disabled { background: #4b5563; color: #9ca3af; cursor: not-allowed; }
+    button.secondary { background: #374151; }
+    #status { font-size: 12.5px; color: #9aa4b2; }
+    #status b { color: #7dd3fc; font-weight: 600; }
+    #main { flex: 1; display: flex; min-height: 0; }
+    #left { width: 42%; max-width: 520px; display: flex; flex-direction: column; padding: 12px; gap: 10px; border-right: 1px solid #363b44; min-width: 0; }
+    #stage { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #0f1115; border-radius: 8px; overflow: hidden; }
+    #video, #sourceImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: none; }
+    #video { transform: scaleX(-1); }
+    #stageHint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; font-size: 13px; color: #8b95a3; line-height: 1.6; }
+    #canvasWrap { position: absolute; inset: 0; display: none; }
+    #frameCanvas { width: 100%; height: 100%; display: block; opacity: 0.0001; }
+    #readout { font-size: 12px; line-height: 1.55; background: #161a20; border: 1px solid #2c323b; border-radius: 8px; padding: 10px 12px; overflow: auto; flex: 1; min-height: 90px; white-space: pre-wrap; font-family: Consolas, "SF Mono", monospace; color: #c3cad4; }
+    #viewerWrap { flex: 1; position: relative; min-width: 0; background: #EFEFEF; overflow: hidden; }
+    #viewer { position: absolute; inset: 0; overflow: hidden; }
+    #viewer canvas { display: block; position: absolute; left: 0; top: 0; }
+    #viewerHint { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: #4b5563; background: rgba(255,255,255,0.72); border-radius: 6px; padding: 4px 8px; }
+    #badge { position: absolute; top: 10px; left: 12px; font-size: 12px; color: #374151; background: rgba(255,255,255,0.72); border-radius: 6px; padding: 4px 8px; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="topbar">
+      <div id="title">GNM 实时人脸驱动</div>
+      <button id="btnCamera">开启摄像头</button>
+      <button id="btnStop" class="secondary" disabled>停止</button>
+      <button id="btnReset" class="secondary">重置表情</button>
+      <div id="status">正在加载模型…</div>
+    </div>
+    <div id="main">
+      <div id="left">
+        <div id="stage">
+          <video id="video" autoplay playsinline muted></video>
+          <img id="sourceImg" alt="source" />
+          <div id="canvasWrap"><canvas id="frameCanvas" width="480" height="360"></canvas></div>
+          <div id="stageHint"></div>
+        </div>
+        <div id="readout"></div>
+      </div>
+      <div id="viewerWrap">
+        <div id="viewer"></div>
+        <div id="badge">GNM V4 OPENXR_HEAD · 17,821 顶点</div>
+        <div id="viewerHint">鼠标拖拽旋转 · 滚轮缩放</div>
+      </div>
+    </div>
+  </div>
+  <script src="/static/three/three.min.js"></script>
+  <script src="/static/three/OrbitControls.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
